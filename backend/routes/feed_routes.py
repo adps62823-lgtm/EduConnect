@@ -1,7 +1,7 @@
 """feed_routes.py — Instagram-clone feed (MongoDB + Cloudinary)"""
 import uuid, json
 from datetime import datetime, timezone, timedelta
-from typing import Optional, List
+from typing import Optional, List, Literal
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
 from pydantic import BaseModel
 import database as db
@@ -73,7 +73,7 @@ async def create_post(
 
 @router.get("/posts")
 def get_feed(
-    feed_type: str = Query("following", enum=["following","trending","anonymous"]),
+    feed_type: Literal["following", "trending", "anonymous"] = "following",
     page: int = Query(1, ge=1), limit: int = Query(15, ge=1, le=50),
     tag: Optional[str] = None, subject: Optional[str] = None,
     current_user: dict = Depends(get_current_user),

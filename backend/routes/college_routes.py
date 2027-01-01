@@ -1,7 +1,7 @@
 """college_routes.py — College reviews (JSON store)"""
 import uuid
 from datetime import datetime, timezone
-from typing import Optional, List
+from typing import Optional, List, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 import database as db
@@ -29,7 +29,7 @@ class CollegeReview(BaseModel):
 
 @router.get("")
 def list_colleges(page: int=1, limit: int=20, q: Optional[str]=None,
-                  sort: str=Query("rating", enum=["rating","reviews","name"]),
+                  sort: Literal["rating", "reviews", "name"] = "rating",
                   current_user: dict=Depends(get_current_user)):
     colleges = db.find_all("colleges")
     if q: colleges = [c for c in colleges if q.lower() in c.get("name","").lower() or q.lower() in c.get("city","").lower()]

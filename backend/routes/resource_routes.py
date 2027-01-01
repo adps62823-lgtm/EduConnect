@@ -1,7 +1,7 @@
 """resource_routes.py — Resource exchange (MongoDB + Cloudinary)"""
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form
 import database as db
 from auth import get_current_user
@@ -24,7 +24,7 @@ def _serialize(r, cu):
 @router.get("")
 def list_resources(page: int=1, limit: int=12, q: Optional[str]=None,
                    subject: Optional[str]=None, resource_type: Optional[str]=None,
-                   sort: str=Query("newest", enum=["newest","popular"]),
+                   sort: Literal["newest", "popular"] = "newest",
                    current_user: dict=Depends(get_current_user)):
     resources = db.find_all("resources")
     if q:             resources = [r for r in resources if q.lower() in r.get("title","").lower()]

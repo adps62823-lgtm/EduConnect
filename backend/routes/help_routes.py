@@ -1,7 +1,7 @@
 """help_routes.py — StackOverflow-clone (JSON store)"""
 import uuid
 from datetime import datetime, timezone
-from typing import Optional, List
+from typing import Optional, List, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 import database as db
@@ -65,7 +65,7 @@ class AnswerCreate(BaseModel):
 def list_questions(page: int=1, limit: int=15, q: Optional[str]=None,
                    subject: Optional[str]=None, exam_target: Optional[str]=None,
                    status: Optional[str]=None,
-                   sort: str=Query("newest", enum=["newest","votes","unanswered"]),
+                   sort: Literal["newest", "votes", "unanswered"] = "newest",
                    current_user: dict=Depends(get_current_user)):
     qs = db.find_all("questions")
     if q:           qs = [x for x in qs if q.lower() in x.get("title","").lower() or q.lower() in x.get("body","").lower()]
