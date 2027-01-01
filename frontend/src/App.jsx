@@ -9,6 +9,7 @@ import Layout from '@/components/Layout'
 
 const Login          = lazy(() => import('@/pages/Auth/Login'))
 const Register       = lazy(() => import('@/pages/Auth/Register'))
+const RecoverPassword = lazy(() => import('@/pages/Auth/RecoverPassword'))
 const Feed           = lazy(() => import('@/pages/Feed'))
 const HelpForum      = lazy(() => import('@/pages/HelpForum'))
 const QuestionDetail = lazy(() => import('@/pages/QuestionDetail'))
@@ -135,6 +136,7 @@ const AnimatedRoutes = () => {
       <Routes location={location} key={location.pathname}>
         <Route path="/login" element={<GuestOnly><PageWrapper><Login /></PageWrapper></GuestOnly>} />
         <Route path="/register" element={<GuestOnly><PageWrapper><Register /></PageWrapper></GuestOnly>} />
+        <Route path="/recover-password" element={<GuestOnly><PageWrapper><RecoverPassword /></PageWrapper></GuestOnly>} />
         <Route element={<RequireAuth><Layout /></RequireAuth>}>
           <Route index element={<Navigate to="/feed" replace />} />
           <Route path="/feed"              element={<PageWrapper><Feed /></PageWrapper>} />

@@ -63,6 +63,8 @@ export const authAPI = {
   searchUsers:      (params) => api.get('/auth/search', { params }),
   getNotifications: ()       => api.get('/auth/notifications'),
   markAllRead:      ()       => api.post('/auth/notifications/read'),
+  createRecoveryCode: ()     => api.post('/auth/recovery-code'),
+  recoverPassword: (data)   => api.post('/auth/recover-password', data),
   uploadAvatar: (file) => {
     const fd = new FormData(); fd.append('avatar', file)
     return api.post('/profile/avatar', fd, { headers: { 'Content-Type': 'multipart/form-data' } })

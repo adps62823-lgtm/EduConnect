@@ -231,6 +231,12 @@ export default function Login() {
                 </Button>
               </form>
 
+              <p style={{ textAlign: 'center', marginTop: 14, fontSize: '0.78rem' }}>
+                <Link to="/recover-password" style={{ color: 'var(--text-3)', textDecoration: 'none' }}>
+                  Forgot your password? Use a recovery code
+                </Link>
+              </p>
+
               {/* Switch to Register */}
               <p style={{
                 textAlign: 'center',

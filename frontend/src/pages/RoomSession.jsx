@@ -29,15 +29,31 @@ import toast from 'react-hot-toast'
 
 const POMODORO_WORK = 25 * 60
 const POMODORO_BREAK = 5 * 60
+const DEFAULT_ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+]
+
+function getIceServers() {
+  const configured = import.meta.env.VITE_ICE_SERVERS?.trim()
+  if (!configured) return DEFAULT_ICE_SERVERS
+
+  try {
+    const servers = JSON.parse(configured)
+    if (Array.isArray(servers) && servers.length) return servers
+    console.error('VITE_ICE_SERVERS must be a non-empty JSON array; using default ICE servers.')
+  } catch (error) {
+    console.error('Could not parse VITE_ICE_SERVERS; using default ICE servers.', error)
+  }
+  return DEFAULT_ICE_SERVERS
+}
+
 const ICE_CONFIG = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
-    { urls: 'turn:openrelay.metered.ca:80',  username: 'openrelayproject', credential: 'openrelayproject' },
-    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
-  ],
+  iceServers: getIceServers(),
   iceCandidatePoolSize: 10,
 }
 
@@ -565,6 +581,7 @@ export default function RoomSession() {
   const cameraTrackRef = useRef(null)
   const screenTrackRef = useRef(null)
   const peerConnectionsRef = useRef({})
+  const pendingIceCandidatesRef = useRef({})
   const makingOfferRef = useRef({})
   const syncRequestedRef = useRef(false)
 
@@ -660,6 +677,7 @@ export default function RoomSession() {
 
     delete peerConnectionsRef.current[remoteUserId]
     delete makingOfferRef.current[remoteUserId]
+    delete pendingIceCandidatesRef.current[remoteUserId]
 
     setRemoteStreams((previous) => {
       if (!previous[remoteUserId]) return previous
@@ -1058,7 +1076,8 @@ export default function RoomSession() {
       const connection = ensurePeerConnection(remoteUserId)
       if (!connection) return
 
-      const polite = shouldInitiateForPeer(currentUser?.id, remoteUserId)
+      // The deterministic offerer is impolite; the other peer yields on collision.
+      const polite = !shouldInitiateForPeer(currentUser?.id, remoteUserId)
       const offerCollision = makingOfferRef.current[remoteUserId] || connection.pc.signalingState !== 'stable'
 
       if (offerCollision && !polite) {
@@ -1073,6 +1092,12 @@ export default function RoomSession() {
           ])
         } else {
           await connection.pc.setRemoteDescription(msg.offer)
+        }
+
+        const pendingCandidates = pendingIceCandidatesRef.current[remoteUserId] || []
+        delete pendingIceCandidatesRef.current[remoteUserId]
+        for (const candidate of pendingCandidates) {
+          await connection.pc.addIceCandidate(candidate)
         }
 
         await syncPeerMediaForUser(remoteUserId)
@@ -1090,6 +1115,11 @@ export default function RoomSession() {
 
       try {
         await connection.pc.setRemoteDescription(msg.answer)
+        const pendingCandidates = pendingIceCandidatesRef.current[msg.from] || []
+        delete pendingIceCandidatesRef.current[msg.from]
+        for (const candidate of pendingCandidates) {
+          await connection.pc.addIceCandidate(candidate)
+        }
       } catch {
         cleanupPeer(msg.from)
       }
@@ -1100,12 +1130,17 @@ export default function RoomSession() {
       const connection = ensurePeerConnection(msg.from)
       if (!connection) return
 
+      if (!msg.candidate) return
+      if (!connection.pc.remoteDescription) {
+        const pending = pendingIceCandidatesRef.current[msg.from] || []
+        pending.push(msg.candidate)
+        pendingIceCandidatesRef.current[msg.from] = pending
+        return
+      }
       try {
-        if (msg.candidate) {
-          await connection.pc.addIceCandidate(msg.candidate)
-        }
-      } catch {
-        // Ignore stale ICE candidates from reconnecting peers.
+        await connection.pc.addIceCandidate(msg.candidate)
+      } catch (error) {
+        console.debug('Ignoring stale room ICE candidate.', error)
       }
     })
 

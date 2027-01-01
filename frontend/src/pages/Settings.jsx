@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
 import useThemeStore from "../store/themeStore";
-import { profileAPI } from "../api";
+import { authAPI, profileAPI } from "../api";
 import { ACCENT_COLORS, FONT_SIZES } from "../styles/themes";
 
 const THEMES = [
@@ -50,6 +50,17 @@ export default function Settings() {
 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
+
+  const createRecoveryCode = async () => {
+    setRecoveryLoading(true);
+    try {
+      const result = await authAPI.createRecoveryCode();
+      setRecoveryCode(result.recovery_code || "");
+    } catch {}
+    setRecoveryLoading(false);
+  };
 
   useEffect(() => {
     loadFromBackend().catch(() => null);
@@ -167,6 +178,15 @@ export default function Settings() {
         <Row label="Anonymous Posts" desc="You can post anonymously on the feed">
           <span className="readonly-val">Enabled</span>
         </Row>
+      </Section>
+
+      <Section title="🔑 Account recovery">
+        <Row label="Backup recovery code" desc="Save this code somewhere private. It can reset your password once if you lose access.">
+          <button className="btn-action" onClick={createRecoveryCode} disabled={recoveryLoading}>
+            {recoveryLoading ? "Creating…" : "Create code"}
+          </button>
+        </Row>
+        {recoveryCode && <Row label="Your new code" desc="This code is shown only now. Generate a new one if you lose it."><code className="readonly-val">{recoveryCode}</code></Row>}
       </Section>
 
       {/* About */}

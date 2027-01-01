@@ -11,6 +11,7 @@ POST /api/auth/notifications/read
 """
 
 import uuid
+import secrets
 import json
 from datetime import datetime, timezone
 from typing import Optional, List
@@ -42,6 +43,11 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     identifier: str   # email OR username
     password:   str
+
+class RecoverPasswordRequest(BaseModel):
+    identifier: str
+    recovery_code: str
+    new_password: str
 
 class UpdateProfileRequest(BaseModel):
     name:         Optional[str] = None
@@ -154,6 +160,41 @@ def login(req: LoginRequest):
 
     token = create_access_token({"sub": user["id"]})
     return {"access_token": token, "token_type": "bearer", "user": _public_user(user)}
+
+@router.post("/recovery-code")
+def create_recovery_code(current_user: dict = Depends(get_current_user)):
+    """Create a one-time backup code. The plaintext is returned only once."""
+    code = "EDU-" + "-".join(secrets.token_hex(3).upper() for _ in range(3))
+    updated = db.update_one("users", current_user["id"], {
+        "recovery_code_hash": hash_password(code),
+        "recovery_code_created_at": _now(),
+    })
+    if not updated:
+        raise HTTPException(404, "Account not found.")
+    return {"recovery_code": code}
+
+@router.post("/recover-password")
+def recover_password(req: RecoverPasswordRequest):
+    if len(req.new_password) < 6:
+        raise HTTPException(400, "Password must be at least 6 characters.")
+    identifier = req.identifier.lower().strip()
+    user = db.find_one("users", email=identifier) or db.find_one("users", username=identifier)
+    if not user or not user.get("recovery_code_hash"):
+        raise HTTPException(400, "The recovery details are not valid.")
+    try:
+        valid_code = verify_password(req.recovery_code.strip().upper(), user["recovery_code_hash"])
+    except (ValueError, KeyError):
+        valid_code = False
+    if not valid_code:
+        raise HTTPException(400, "The recovery details are not valid.")
+    updated = db.update_one("users", user["id"], {
+        "hashed_password": hash_password(req.new_password),
+        "recovery_code_hash": None,
+        "recovery_code_created_at": None,
+    })
+    if not updated:
+        raise HTTPException(404, "Account not found.")
+    return {"message": "Password updated. You can sign in now."}
 
 # ══════════════════════════════════════════════════════════
 # ME
